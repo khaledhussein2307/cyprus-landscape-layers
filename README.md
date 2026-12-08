@@ -1,0 +1,95 @@
+# bioland_layers.py
+
+Rebuilds six open-data landscape layers for Cyprus from free public archives,
+on one grid, with no account and no API key.
+
+**This is not the BIOLAND-Cy processing chain.** It uses the same public data
+their six-layer map is built from, so it is a way to see and test what those
+layers contain. The real project adds published bioarchaeological evidence
+(burials, fauna, seeds, isotopes) on top of this and models two indices
+(resource access, mobility) in QGIS.
+
+## The six layers
+
+| # | Layer | Product | Date / period | Source |
+|---|-------|---------|---------------|--------|
+| 1 | True colour (B04/B03/B02) | Sentinel-2 L2A, 10 m | 15 Mar 2025 | `sentinel-cogs` on AWS, via the Earth Search STAC API |
+| 2 | Spring NDVI (B08/B04) | Sentinel-2 L2A | 15 Mar 2025 | same |
+| 3 | Summer NDVI (B08/B04) | Sentinel-2 L2A | 15 Aug 2025 | same |
+| 4 | Slope + hillshade | Copernicus DEM GLO-30 | static | `copernicus-dem-30m` on AWS |
+| 5 | Ground stability (12-day repeat coherence) | Global seasonal Sentinel-1 coherence | Dec 2019 - Nov 2020 | `sentinel-1-global-coherence-earthbigdata` (Kellndorfer et al. 2022, CC BY 4.0) |
+| 6 | Streams + permanent water | Streams traced from the DEM (D8 flow accumulation); JRC Global Surface Water v1.4 occurrence >= 75 % | static / 1984-2021 | derived; `global-surface-water` on Google Cloud |
+
+The dates match the ones the BIOLAND-Cy site uses for its own layer stack
+(15 March 2025 for true colour and spring NDVI, August 2025 for summer NDVI).
+
+## Why there is nothing to sign up for
+
+Every file is read straight from an anonymous public bucket with HTTP range
+requests (`/vsicurl`): only the pixels inside the area of interest are
+transferred, not whole scenes. A full run moves a few hundred megabytes.
+
+## Install and run
+
+```bash
+pip install -r requirements.txt
+python bioland_layers.py --out outputs            # all six layers, 60 m grid (~6 min)
+python bioland_layers.py --layers terrain,water   # only some of them
+python bioland_layers.py --res 30 --out outputs   # finer grid, slower
+```
+
+Options: `--res` grid resolution in metres (default 60), `--stream-res` grid
+used for the flow accumulation (default 120, the tracing is the slow part),
+`--layers all|terrain,s2,coh,water`, `--no-render`.
+
+The run is resumable: every downloaded mosaic is cached in `outputs/_cache/`,
+so a rerun after an interruption only fetches what is missing.
+
+## Outputs
+
+* `layer1_true_colour.tif` (3-band uint8), `layer2/3_ndvi_*.tif`,
+  `layer4_dem.tif`, `layer4_slope_deg.tif`, `layer4_hillshade.tif`,
+  `layer5_coherence.tif`, `layer6_streams.tif`, `layer6_permanent_water.tif`
+  - all GeoTIFF, EPSG:32636 (UTM 36N), deflate compressed, open in QGIS.
+* `six_layers_panel.png` and one PNG per layer.
+* `manifest.json` - exact source URLs, dates and summary statistics for the run.
+
+## How it works
+
+1. One target grid (UTM 36N) is defined from the AOI; every source is
+   reprojected onto it with `rasterio.warp.reproject`.
+2. Sentinel-2: a STAC search per date returns the MGRS tiles covering the
+   island; each band is read windowed and mosaicked (mean where tiles overlap).
+3. DEM: Copernicus 1x1 degree tiles are mosaicked, sea (coded 0) set to nodata,
+   slope from the metric gradient, hillshade from aspect + slope.
+4. Streams: depressions filled with a priority-flood, D8 steepest descent,
+   flow accumulation by descending elevation, network = contributing area
+   >= 2.5 km^2.
+5. Coherence: 1x1 degree tiles of the published product, spring and summer
+   averaged, scaled 1-100 to 0-1, masked to land.
+
+## Sanity checks from the last run
+
+* Land area from the DEM: **9,284 km2** (Cyprus is 9,251 km2).
+* Elevation: mean 295 m, max 1,946 m (Mount Olympus, 1,952 m).
+* Slope: mean 8.3 degrees, 19 % of the land steeper than 15 degrees.
+* NDVI: mean 0.38 in March, 0.23 in August - the expected dry-season drop.
+* Coherence: mean 0.45; 33 % of land above 0.5 (stable surfaces).
+
+## Limits worth knowing
+
+* The Sentinel-2 mosaic is not radiometrically harmonised across tiles or
+  dates (no BRDF or haze correction), so faint tile edges remain and the March
+  image carries thin cirrus. NDVI is fine for pattern, not for absolute change
+  detection without a correction step.
+* The coherence layer is 2019-2020, the only year of that global product; it
+  is a climatology of surface stability, not a 2025 snapshot.
+* The stream network is a DEM-derived drainage network, not surveyed
+  hydrography: it follows topography including dry channels.
+* Land/sea masking uses the DEM, so 1-pixel coastal artefacts are possible.
+
+## Attribution
+
+Contains modified Copernicus Sentinel data (2025), Copernicus DEM (ESA),
+JRC Global Surface Water (European Commission), and the Global Seasonal
+Sentinel-1 Coherence dataset (Kellndorfer et al. 2022, CC BY 4.0).
