@@ -53,18 +53,11 @@ GeoTIFFs, all EPSG:32636 (UTM 36N), deflate compressed, open in QGIS:
 * `layer5_coherence.tif`
 * `layer6_streams.tif`, `layer6_permanent_water.tif`
 
-Preview images (PNG), and `manifest.json` with the exact source URLs, dates and
-summary statistics for the run:
-
-![Six layers: true colour, spring NDVI, summer NDVI, slope, coherence, water](six_layers_panel.png)
-
-| Layer | Preview |
-|-------|---------|
-| 1. True colour, 15 Mar 2025 | ![True colour](layer1_true_colour.png) |
-| 2. Spring NDVI, 15 Mar 2025 | ![Spring NDVI](layer2_ndvi_spring.png) |
-| 3. Summer NDVI, 15 Aug 2025 | ![Summer NDVI](layer3_ndvi_summer.png) |
-| 4. Slope and hillshade | ![Slope](layer4_slope.png) |
-| 5. Ground stability (coherence) | ![Coherence](layer5_coherence.png) |
+Preview images (PNG) and `manifest.json` with the exact source URLs, dates and
+summary statistics for the run. The PNGs are generated when the script runs:
+`six_layers_panel.png` (the six layers side by side) plus one per layer -
+`layer1_true_colour.png`, `layer2_ndvi_spring.png`, `layer3_ndvi_summer.png`,
+`layer4_slope.png`, `layer5_coherence.png`.
 
 ## The six layers
 
