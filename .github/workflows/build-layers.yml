@@ -1,0 +1,54 @@
+name: Build layers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build the six layers
+        run: python bioland_layers.py --out outputs
+
+      - name: Publish preview images and manifest
+        run: |
+          set -e
+          cp outputs/six_layers_panel.png .
+          cp outputs/layer1_true_colour.png .
+          cp outputs/layer2_ndvi_spring.png .
+          cp outputs/layer3_ndvi_summer.png .
+          cp outputs/layer4_slope.png .
+          cp outputs/layer5_coherence.png .
+          cp outputs/manifest.json .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add six_layers_panel.png layer1_true_colour.png layer2_ndvi_spring.png layer3_ndvi_summer.png layer4_slope.png layer5_coherence.png manifest.json
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Add layer preview images and manifest from the build run"
+            git push
+          fi
+
+      - name: Upload GeoTIFFs as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: layers-geotiff
+          path: outputs/*.tif
+          if-no-files-found: warn
