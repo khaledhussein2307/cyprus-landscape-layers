@@ -48,7 +48,7 @@ so a rerun after an interruption only fetches what is missing.
 GeoTIFFs, all EPSG:32636 (UTM 36N), deflate compressed, open in QGIS:
 
 * `layer1_true_colour.tif` (3-band uint8)
-* `layer2_ndvi_spring.tif`, `layer3_ndvi_summer.tif`
+* `ndvi_spring.tif`, `ndvi_summer.tif`
 * `layer4_dem.tif`, `layer4_slope_deg.tif`, `layer4_hillshade.tif`
 * `layer5_coherence.tif`
 * `layer6_streams.tif`, `layer6_permanent_water.tif`
