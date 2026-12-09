@@ -1,13 +1,70 @@
-# bioland_layers.py
+# Cyprus landscape layers
 
-Rebuilds six open-data landscape layers for Cyprus from free public archives,
-on one grid, with no account and no API key.
+An independent, reproducible rebuild of six open-data landscape layers for
+Cyprus, all on one grid (UTM 36N, 60 m), straight from free public archives
+with no account and no API key.
 
 **This is not the BIOLAND-Cy processing chain.** It uses the same public data
 their six-layer map is built from, so it is a way to see and test what those
 layers contain. The real project adds published bioarchaeological evidence
 (burials, fauna, seeds, isotopes) on top of this and models two indices
 (resource access, mobility) in QGIS.
+
+## What it does
+
+One Python script downloads four public datasets, reprojects and mosaics them
+onto a single grid, derives slope, hillshade and a stream network from the DEM,
+and writes GeoTIFFs you can open in QGIS, PNG previews, and a JSON manifest of
+source URLs, dates and summary statistics.
+
+## Requirements
+
+* Python 3.9 or newer
+* The packages in `requirements.txt` (numpy, rasterio, matplotlib, requests, scipy)
+* Internet access to the public buckets below, and a few hundred MB of disk for the cache
+* No account, no API key
+
+```bash
+pip install -r requirements.txt
+```
+
+## Install and run
+
+```bash
+python bioland_layers.py --out outputs            # all six layers, 60 m grid (~6 min)
+python bioland_layers.py --layers terrain,water   # only some of them
+python bioland_layers.py --res 30 --out outputs   # finer grid, slower
+```
+
+Options: `--res` grid resolution in metres (default 60), `--stream-res` grid
+used for the flow accumulation (default 120, the tracing is the slow part),
+`--layers all|terrain,s2,coh,water`, `--no-render`.
+
+The run is resumable: every downloaded mosaic is cached in `outputs/_cache/`,
+so a rerun after an interruption only fetches what is missing.
+
+## Outputs
+
+GeoTIFFs, all EPSG:32636 (UTM 36N), deflate compressed, open in QGIS:
+
+* `layer1_true_colour.tif` (3-band uint8)
+* `layer2_ndvi_spring.tif`, `layer3_ndvi_summer.tif`
+* `layer4_dem.tif`, `layer4_slope_deg.tif`, `layer4_hillshade.tif`
+* `layer5_coherence.tif`
+* `layer6_streams.tif`, `layer6_permanent_water.tif`
+
+Preview images (PNG), and `manifest.json` with the exact source URLs, dates and
+summary statistics for the run:
+
+![Six layers: true colour, spring NDVI, summer NDVI, slope, coherence, water](six_layers_panel.png)
+
+| Layer | Preview |
+|-------|---------|
+| 1. True colour, 15 Mar 2025 | ![True colour](layer1_true_colour.png) |
+| 2. Spring NDVI, 15 Mar 2025 | ![Spring NDVI](layer2_ndvi_spring.png) |
+| 3. Summer NDVI, 15 Aug 2025 | ![Summer NDVI](layer3_ndvi_summer.png) |
+| 4. Slope and hillshade | ![Slope](layer4_slope.png) |
+| 5. Ground stability (coherence) | ![Coherence](layer5_coherence.png) |
 
 ## The six layers
 
@@ -28,31 +85,6 @@ The dates match the ones the BIOLAND-Cy site uses for its own layer stack
 Every file is read straight from an anonymous public bucket with HTTP range
 requests (`/vsicurl`): only the pixels inside the area of interest are
 transferred, not whole scenes. A full run moves a few hundred megabytes.
-
-## Install and run
-
-```bash
-pip install -r requirements.txt
-python bioland_layers.py --out outputs            # all six layers, 60 m grid (~6 min)
-python bioland_layers.py --layers terrain,water   # only some of them
-python bioland_layers.py --res 30 --out outputs   # finer grid, slower
-```
-
-Options: `--res` grid resolution in metres (default 60), `--stream-res` grid
-used for the flow accumulation (default 120, the tracing is the slow part),
-`--layers all|terrain,s2,coh,water`, `--no-render`.
-
-The run is resumable: every downloaded mosaic is cached in `outputs/_cache/`,
-so a rerun after an interruption only fetches what is missing.
-
-## Outputs
-
-* `layer1_true_colour.tif` (3-band uint8), `layer2/3_ndvi_*.tif`,
-  `layer4_dem.tif`, `layer4_slope_deg.tif`, `layer4_hillshade.tif`,
-  `layer5_coherence.tif`, `layer6_streams.tif`, `layer6_permanent_water.tif`
-  - all GeoTIFF, EPSG:32636 (UTM 36N), deflate compressed, open in QGIS.
-* `six_layers_panel.png` and one PNG per layer.
-* `manifest.json` - exact source URLs, dates and summary statistics for the run.
 
 ## How it works
 
@@ -88,8 +120,21 @@ so a rerun after an interruption only fetches what is missing.
   hydrography: it follows topography including dry channels.
 * Land/sea masking uses the DEM, so 1-pixel coastal artefacts are possible.
 
-## Attribution
+## Sources and attribution
 
-Contains modified Copernicus Sentinel data (2025), Copernicus DEM (ESA),
-JRC Global Surface Water (European Commission), and the Global Seasonal
-Sentinel-1 Coherence dataset (Kellndorfer et al. 2022, CC BY 4.0).
+* Contains modified Copernicus Sentinel data (2025), processed via the
+  `sentinel-cogs` public bucket on AWS.
+* Copernicus DEM GLO-30 (ESA), `copernicus-dem-30m` public bucket.
+* Global Seasonal Sentinel-1 Coherence, Kellndorfer et al. 2022, CC BY 4.0.
+* JRC Global Surface Water v1.4 (European Commission), CC BY 4.0.
+
+The six-layer stack follows the published layer list of the **BIOLAND-Cy**
+project at the **ERATOSTHENES Centre of Excellence**. Credit for that project,
+its data choices and its bioarchaeological modelling belongs to its authors.
+This repository is an independent rebuild from the same open data: it shares no
+code with BIOLAND-Cy and does not reproduce its processing chain, indices or
+conclusions.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE). Copyright (c) 2026 Khaled Hussein Hassan Ibrahim.
